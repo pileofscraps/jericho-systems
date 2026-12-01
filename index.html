@@ -63,7 +63,7 @@ header { min-height:65px; } nav { gap:12px; }
 .product { color:var(--ink); background:var(--paper); padding:clamp(44px,6vw,88px) 0; }
 .product-layout { display:grid; max-width:900px; grid-template-columns:minmax(0,350px) minmax(0,490px); justify-content:center; align-items:center; gap:clamp(24px,3vw,48px); }
 .product-summary { max-width:34ch; margin:20px 0 24px; font-size:clamp(1.1rem,1.6vw,1.4rem); line-height:1.45; }
-.product video { display:block; width:100%; height:auto; background:var(--ink); }
+.turntable img { display:block; width:100%; height:auto; background:var(--ink); }
 @media(max-width:700px) { .product-layout { grid-template-columns:1fr; } }
 .upcoming { max-width:900px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(24px,3vw,48px); margin-top:clamp(40px,6vw,72px); }
 .upcoming article { border-top:1px solid #90978b; padding-top:18px; }
@@ -80,11 +80,9 @@ header { min-height:65px; } nav { gap:12px; }
 .founder-profile p:last-child { max-width:44ch; margin-top:18px; font-size:1.05rem; line-height:1.55; color:#c6cbc2; }
 @media(max-width:540px) { .founder { grid-template-columns:1fr; } .founder-portrait { width:min(60vw,220px); } }
 .turntable { position:relative; }
-#product-loop { touch-action:pan-y; cursor:grab; }
-#product-loop:active { cursor:grabbing; }
-.viewer-tools { position:absolute; bottom:12px; left:12px; display:flex; align-items:center; gap:.7rem; background:#141916ed; padding:5px 10px; border-radius:5px; color:#eee; font-size:.8rem; }
-.viewer-tools[hidden] { display:none; }
-.viewer-tools button { font:inherit; color:inherit; background:transparent; border:1px solid #788078; padding:6px 10px; cursor:pointer; }
+.turntable #window-shadows { transform-box:view-box; transform-origin:0px 0px; animation:window-turn 5s linear infinite; }
+@keyframes window-turn { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce){.turntable #window-shadows{animation:none}}
 .nose-window { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 summary{cursor:pointer;font-size:1.35rem;font-weight:600}summary:focus-visible{outline:2px solid currentColor;outline-offset:4px}</style>
 </head>
@@ -104,7 +102,10 @@ summary{cursor:pointer;font-size:1.35rem;font-weight:600}summary:focus-visible{o
       <a href="#contact">Ask about JS-1 <span aria-hidden="true">↗</span></a>
     </div>
     <div class="turntable">
-      <video id="product-loop" controls muted loop playsinline preload="metadata" width="960" height="960" aria-label="Rotating exterior view of the JS-1 prototype" poster="/assets/prototype.jpg" src="/assets/prototype.mp4"></video>
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="/assets/prototype.jpg">
+        <img src="/assets/js1-turntable.webp" width="640" height="640" alt="Exterior view of the rotating JS-1 prototype">
+      </picture>
       <svg class="nose-window" viewBox="0 0 960 960" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id="glass-tint" x2=".35" y2="1" gradientUnits="objectBoundingBox">
@@ -127,7 +128,6 @@ summary{cursor:pointer;font-size:1.35rem;font-weight:600}summary:focus-visible{o
           <circle r="95" fill="none" stroke="#bbc6bf" stroke-opacity=".62" stroke-width="1.6"/>
         </g>
       </svg>
-      <div class="viewer-tools" hidden><span id="rotate-help">Drag to rotate · ← →</span><button type="button" id="spin">Play</button></div>
     </div>
   </div>
   <div class="wrap upcoming">
@@ -189,63 +189,6 @@ document.getElementById('inquiry').addEventListener('submit', async function (ev
   }
 });
 </script>
-<script>
-const loop = document.getElementById('product-loop');
-const shadows = document.getElementById('window-shadows');
-function positionWindow(time) {
-  if (loop.duration > 0) shadows.setAttribute('transform', 'rotate(' + (360 * time / loop.duration) + ')');
-}
-if ('requestVideoFrameCallback' in loop) {
-  const onFrame = (_, frame) => {
-    positionWindow(frame.mediaTime);
-    loop.requestVideoFrameCallback(onFrame);
-  };
-  loop.requestVideoFrameCallback(onFrame);
-} else {
-  loop.addEventListener('timeupdate', () => positionWindow(loop.currentTime));
-}
-loop.addEventListener('seeked', () => positionWindow(loop.currentTime));
-const spin = document.getElementById('spin');
-loop.controls = false;
-loop.tabIndex = 0;
-loop.setAttribute('aria-describedby', 'rotate-help');
-spin.parentElement.hidden = false;
-function updateSpin() {
-  spin.textContent = loop.paused ? 'Play' : 'Pause';
-}
-loop.addEventListener('play', updateSpin);
-loop.addEventListener('pause', updateSpin);
-spin.addEventListener('click', () => {
-  if (loop.paused) loop.play().catch(updateSpin);
-  else loop.pause();
-});
-function rotateTo(time) {
-  if (!Number.isFinite(loop.duration) || !loop.duration) return;
-  loop.pause();
-  loop.currentTime = ((time % loop.duration) + loop.duration) % loop.duration;
-}
-let drag;
-loop.addEventListener('pointerdown', event => {
-  if (!event.isPrimary || event.button !== 0) return;
-  drag = { id: event.pointerId, x: event.clientX, time: loop.currentTime };
-  loop.setPointerCapture(event.pointerId);
-});
-loop.addEventListener('pointermove', event => {
-  if (drag?.id !== event.pointerId) return;
-  const turns = (event.clientX - drag.x) / loop.clientWidth;
-  rotateTo(drag.time + turns * loop.duration);
-});
-loop.addEventListener('lostpointercapture', () => { drag = undefined; });
-loop.addEventListener('keydown', event => {
-  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-  event.preventDefault();
-  rotateTo(loop.currentTime + (event.key === 'ArrowRight' ? 1 : -1) * loop.duration / 36);
-});
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-if (!reducedMotion.matches) loop.play().catch(() => {});
-reducedMotion.addEventListener('change', event => {
-  if (event.matches) loop.pause();
-});
-</script>
+
 </body>
 </html>
