@@ -1,0 +1,17 @@
+{
+  "name": "jericho-systems",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-30",
+  "build": {
+    "command": "mkdir -p dist/assets && cp index.html dist/ && cp -R assets/. dist/assets/"
+  },
+  "assets": {
+    "directory": "./dist"
+  },
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "destination_address": "isaac@jericho.systems"
+    }
+  ]
+}
